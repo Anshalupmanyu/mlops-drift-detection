@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MLOps Engine | Drift Monitor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h2><span>ML</span>Ops</h2>
+                <div class="dot pulse"></div>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active"><i class="fas fa-chart-line"></i> Dashboard</a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="status-dot green"></span> System Online
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-text">
+                    <h1>Real-Time Drift Detection Engine</h1>
+                    <p>Automated KS-Test & PSI Tracking Pipeline</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="triggerMonitoring()">
+                        <i class="fas fa-sync-alt"></i> Run Monitor
+                    </button>
+                </div>
+            </header>
+
+            <section class="dashboard-grid">
+                <!-- Data Input Card -->
+                <div class="card interactive-card">
+                    <div class="card-header">
+                        <h3>Model Test Console</h3>
+                        <span class="badge info">Latest v1.2</span>
+                    </div>
+                    <div class="card-body">
+                        <form id="predictionForm" class="predict-form">
+                            <div class="input-group">
+                                <label>Feature 0</label>
+                                <input type="number" step="0.01" id="f0" value="0.5">
+                            </div>
+                            <div class="input-group">
+                                <label>Feature 1</label>
+                                <input type="number" step="0.01" id="f1" value="-1.2">
+                            </div>
+                            <div class="input-group">
+                                <label>Feature 2</label>
+                                <input type="number" step="0.01" id="f2" value="2.1">
+                            </div>
+                            <div class="input-group">
+                                <label>Feature 3</label>
+                                <input type="number" step="0.01" id="f3" value="0.0">
+                            </div>
+                            <div class="input-group">
+                                <label>Feature 4</label>
+                                <input type="number" step="0.01" id="f4" value="1.5">
+                            </div>
+                            <button type="submit" class="btn btn-secondary">Predict Now</button>
+                        </form>
+                    </div>
+                    <div id="predictionResult" class="result-box hidden">
+                        <h4>Prediction Class</h4>
+                        <div class="prediction-value" id="predVal">Loading...</div>
+                    </div>
+                </div>
+
+                <!-- Drift Status Card -->
+                <div class="card glass-card">
+                    <div class="card-header">
+                        <h3>Drift Analytics</h3>
+                        <div class="metric-tag">Live</div>
+                    </div>
+                    <div class="card-body terminal-view">
+                        <div class="terminal-header">
+                            <span class="dot red"></span>
+                            <span class="dot yellow"></span>
+                            <span class="dot green"></span>
+                            <span class="title">Monitor Logs</span>
+                        </div>
+                        <div class="terminal-body" id="driftLogs">
+                            <p class="log-info">> Waiting for monitor trigger...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.getElementById("predictionForm").addEventListener("submit", async function(e) {
+            e.preventDefault();
+            const resultBox = document.getElementById("predictionResult");
+            const predVal = document.getElementById("predVal");
+            resultBox.classList.remove("hidden");
+            predVal.innerHTML = "<span class='loader'></span>";
+            
+            const payload = {
+                feature_0: parseFloat(document.getElementById("f0").value),
+                feature_1: parseFloat(document.getElementById("f1").value),
+                feature_2: parseFloat(document.getElementById("f2").value),
+                feature_3: parseFloat(document.getElementById("f3").value),
+                feature_4: parseFloat(document.getElementById("f4").value),
+            };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                
+                if (response.ok) {
+                    predVal.innerHTML = `<span class='highlight-text'>Class ${data.prediction}</span>`;
+                } else {
+                    predVal.innerHTML = `<span class='error-text'>Error: Model not running</span>`;
+                }
+            } catch (err) {
+                predVal.innerHTML = `<span class='error-text'>Connection failed</span>`;
+            }
+        });
+
+        async function triggerMonitoring() {
+            const logsBox = document.getElementById("driftLogs");
+            logsBox.innerHTML += `<p class="log-info">> Connecting to Drift Engine...</p>`;
+            logsBox.scrollTop = logsBox.scrollHeight;
+
+            try {
+                const response = await fetch('/trigger-monitor');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    // split output into lines and display
+                    const lines = data.output.split('\n');
+                    lines.forEach(line => {
+                        if (line.includes("DRIFT DETECTED")) {
+                            logsBox.innerHTML += `<p class="log-error">> ${line}</p>`;
+                        } else if (line.includes("Retraining")) {
+                            logsBox.innerHTML += `<p class="log-warn">> ${line}</p>`;
+                        } else {
+                            logsBox.innerHTML += `<p class="log-output">> ${line}</p>`;
+                        }
+                    });
+                } else {
+                    logsBox.innerHTML += `<p class="log-error">> Error executing monitor.</p>`;
+                }
+            } catch (err) {
+                logsBox.innerHTML += `<p class="log-error">> Connection to monitor endpoint failed.</p>`;
+            }
+            logsBox.scrollTop = logsBox.scrollHeight;
+        }
+    </script>
+</body>
+</html>
